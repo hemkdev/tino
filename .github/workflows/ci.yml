@@ -23,7 +23,7 @@ jobs:
     # O mesmo Postgres e a mesma porta do docker-compose.yml: os testes não sabem onde rodam.
     services:
       postgres:
-        image: postgres:17
+        image: postgres:17.12
         env:
           POSTGRES_DB: tino
           POSTGRES_USER: tino

@@ -55,7 +55,7 @@ e `docs/TERMOS.md` valem para gente de fora, e mudança que toque em dado pessoa
 - **Branches:** `<tipo>/<assunto>` a partir da `main` (`feat/tracos`, `fix/alerta`). Só a `main`
   é permanente.
 - **Commits:** Conventional Commits, minúsculo, imperativo, sem ponto, até 72 caracteres,
-  atômicos, com trailer `Co-Authored-By` quando houve IA.
+  atômicos, sem trailer `Co-Authored-By` de IA: a responsabilidade pelo commit é do dono.
 - **PR:** o título, no formato de commit, vira o commit da `main`. Corpo curto, em prosa, sem
   cabeçalhos nem listas: o problema, o que muda e, se precisar, testes e o que ficou de fora.
 - **Merge:** só squash and merge; a branch é apagada sozinha.

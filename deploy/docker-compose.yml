@@ -3,7 +3,8 @@
 # Nenhuma porta exposta: o bot só faz conexão de saída, e o banco fica na rede do compose.
 services:
   db:
-    image: docker.io/library/postgres:17
+    # Versão exata: a tag móvel trocava o banco no meio de um deploy. Atualizar: docs/operacao.md.
+    image: docker.io/library/postgres:17.12
     restart: unless-stopped
     environment:
       POSTGRES_DB: tino
