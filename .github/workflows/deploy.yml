@@ -87,14 +87,15 @@ jobs:
           scp deploy/backup.sh deploy/uso.sh vm:tino/
           # Backup e migração antes de trocar o container: se um falhar, o bot antigo segue no ar.
           # $TAG expande aqui, de propósito, antes de o comando chegar à VM.
+          # O bot é recriado mesmo com a imagem igual, senão o portão abaixo não teria o que ler.
           # shellcheck disable=SC2029
           ssh vm "cd tino && chmod +x backup.sh uso.sh && export IMAGE_TAG=$TAG \
-            && docker compose pull \
+            && docker compose pull bot \
             && docker compose up -d --wait db \
             && ./backup.sh deploy $TAG \
             && docker compose run --rm bot migrar \
             && date -u +%Y-%m-%dT%H:%M:%SZ > .inicio \
-            && docker compose up -d --remove-orphans"
+            && docker compose up -d --remove-orphans --force-recreate --no-deps bot"
       # Portão: o bot novo precisa escrever "bot no ar" (Bot.PRONTO) em até 90 s. Os logs do bot
       # ficam na VM: o log do Actions é público.
       - name: Confere se subiu
