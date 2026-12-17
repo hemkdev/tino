@@ -13,12 +13,20 @@ Discord, e o deploy chega pelo túnel SSH da Cloudflare.
 Publicar uma release `vX.Y.Z` no GitHub dispara o [workflow de deploy](../.github/workflows/deploy.yml):
 
 1. Build da imagem num runner ARM, com push de `:vX.Y.Z` e `:latest` para o GHCR.
-2. Na VM: `docker compose pull` e o `db` de pé.
+2. Na VM: `docker compose pull bot` e o `db` de pé. A imagem do banco só muda quando a versão
+   no compose muda.
 3. `backup.sh deploy vX.Y.Z`: dump do banco atual, criptografado, no R2.
 4. `docker compose run --rm bot migrar`. Se falhar, o deploy para aqui e o bot antigo segue no ar.
-5. `docker compose up -d`, e o portão: o bot novo precisa escrever `bot no ar` no log em até
-   90 s, senão o workflow fica vermelho.
+5. O bot é recriado, mesmo que a imagem seja a mesma, e vem o portão: ele precisa escrever
+   `bot no ar` no log em até 90 s, senão o workflow fica vermelho.
 6. Limpeza das imagens antigas.
+
+## Atualizar o Postgres
+
+A versão é fixa (`17.12`) e atualizada à mão. Dentro do 17, troque o número no
+`deploy/docker-compose.yml`, no `docker-compose.yml` e no `ci.yml`, num PR próprio, e publique uma
+release. O banco é recriado nesse deploy, e o bot antigo perde a conexão até o novo subir. Trocar
+de versão maior (18) não é só mudar o número: exige dump e restauração.
 
 ## Voltar uma versão
 
