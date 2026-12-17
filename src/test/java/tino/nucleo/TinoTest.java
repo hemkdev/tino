@@ -84,6 +84,65 @@ class TinoTest {
     }
 
     @Test
+    void registrarSemAcentoUsaACategoriaQueJaExiste() throws SQLException {
+        int antes = tino.categorias(EU).ganhos().size();
+
+        Tino.Registro r = tino.registrar(EU, 300_000, "salario", null, HOJE);
+
+        assertEquals("Salário", r.categoria());
+        assertEquals(antes, tino.categorias(EU).ganhos().size());
+    }
+
+    @Test
+    void nomeExatoGanhaDoNomeSemAcento() throws SQLException {
+        tino.criarCategoria(EU, "Paes", Tipo.GASTO);
+        tino.criarCategoria(EU, "Temporária", Tipo.GASTO);
+        // Duplicata antiga, de antes de a busca ignorar acento.
+        try (var ps = conexao.prepareStatement("UPDATE categoria SET nome = 'Pães' WHERE nome = 'Temporária'")) {
+            ps.executeUpdate();
+        }
+
+        assertEquals("Paes", tino.registrar(EU, -5_000, "paes", null, HOJE).categoria());
+        assertEquals("Pães", tino.registrar(EU, -5_000, "pães", null, HOJE).categoria());
+    }
+
+    @Test
+    void registrarMostraONomeGravadoENaoODigitado() throws SQLException {
+        tino.criarCategoria(EU, "Delivery", Tipo.GASTO);
+        tino.renomearCategoria(EU, "Delivery", "iFood", Tipo.GASTO);
+
+        Tino.Registro r = tino.registrar(EU, -5_000, "ifood", null, HOJE);
+        assertEquals("iFood", r.categoria());
+        assertEquals("Transporte",
+                tino.editar(EU, r.id(), new Pedido(-5_000, "transporte", null, HOJE)).categoria());
+    }
+
+    @Test
+    void foraDoNormalPerguntaComONomeGravado() throws SQLException {
+        historico("Alimentação", -5_000, 3);
+
+        Evento.ForaDoNormal fora = assertInstanceOf(Evento.ForaDoNormal.class,
+                tino.lancar(EU, "900 alimentacao").getFirst());
+
+        assertEquals("Alimentação", fora.pedido().categoria());
+    }
+
+    @Test
+    void pedacoDeNomeNaoContaComoCategoriaExistente() throws SQLException {
+        assertEquals("Transporte", tino.registrar(EU, -5_000, "transport", null, HOJE).parecida());
+    }
+
+    @Test
+    void lancarReconheceNomeCompostoSemAcento() throws SQLException {
+        tino.criarCategoria(EU, "Cartão de Crédito", Tipo.GASTO);
+
+        Tino.Registro r = registrado(tino.lancar(EU, "50 cartao de credito fatura").getFirst());
+
+        assertEquals("Cartão de Crédito", r.categoria());
+        assertEquals("fatura", r.descricao());
+    }
+
+    @Test
     void lancarGravaCadaItemComSeuSinal() throws SQLException {
         List<Evento> eventos = tino.lancar(EU, "50 mercado, +3000 salário");
 

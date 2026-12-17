@@ -162,22 +162,58 @@ final class Financas {
         return partes;
     }
 
-    // Os nomes são gravados já normalizados, então a comparação bate exata.
+    /** Nome exato primeiro: quem já tem "Salario" e "Salário" continua alcançando as duas. */
     private static Long buscar(Connection c, String usuario, String nome, Long pai, String tipo)
             throws SQLException {
         String sql = """
-                SELECT id FROM categoria
-                 WHERE usuario = ? AND tipo = ? AND nome = ?
+                SELECT id, nome FROM categoria
+                 WHERE usuario = ? AND tipo = ?
                    AND ((? IS NULL AND pai_id IS NULL) OR pai_id = ?)
-                 LIMIT 1""";
+                 ORDER BY id""";
+        Long semAcento = null;
         try (PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setLong(1, dono(usuario));
             ps.setString(2, tipo);
-            ps.setString(3, nome);
+            ps.setObject(3, pai, Types.BIGINT);
             ps.setObject(4, pai, Types.BIGINT);
-            ps.setObject(5, pai, Types.BIGINT);
             try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? rs.getLong(1) : null;
+                while (rs.next()) {
+                    if (rs.getString(2).equals(nome)) {
+                        return rs.getLong(1);
+                    }
+                    if (semAcento == null && Entrada.chave(rs.getString(2)).equals(Entrada.chave(nome))) {
+                        semAcento = rs.getLong(1);
+                    }
+                }
+            }
+        }
+        return semAcento;
+    }
+
+    /** Id da categoria, se ela já existe. Nunca cria. */
+    static Optional<Long> acharCategoria(Connection c, String usuario, String caminho, String tipo)
+            throws SQLException {
+        Long id = null;
+        for (String nome : separar(caminho)) {
+            id = buscar(c, usuario, nome, id, tipo);
+            if (id == null) {
+                return Optional.empty();
+            }
+        }
+        return Optional.ofNullable(id);
+    }
+
+    /** Caminho como está gravado, que pode não ser como a pessoa digitou. */
+    static String caminho(Connection c, String usuario, long categoriaId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT COALESCE(p.nome || ' > ', '') || c.nome
+                  FROM categoria c LEFT JOIN categoria p ON p.id = c.pai_id
+                 WHERE c.usuario = ? AND c.id = ?""")) {
+            ps.setLong(1, dono(usuario));
+            ps.setLong(2, categoriaId);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return rs.getString(1);
             }
         }
     }

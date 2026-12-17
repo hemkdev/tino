@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Interpreta o que o usuário digita em texto corrido.
@@ -56,9 +57,8 @@ public final class Entrada {
     private Entrada() {}
 
     /**
-     * Forma canônica do nome de uma categoria. Como a comparação passa a ser
-     * entre nomes já normalizados, "MERCADO" e "mercado" viram o mesmo — inclusive
-     * com acento, que o COLLATE NOCASE do SQLite não cobre.
+     * Forma canônica em que o nome de uma categoria nova é gravado. Para comparar nomes,
+     * use {@link #chave}.
      */
     static String capitalizar(String nome) {
         if (nome == null) {
@@ -78,6 +78,11 @@ public final class Entrada {
                     : Character.toUpperCase(palavras[i].charAt(0)) + palavras[i].substring(1));
         }
         return saida.toString();
+    }
+
+    /** O que identifica um nome de categoria: "salario", "SALÁRIO" e "Salário" são a mesma. */
+    static String chave(String nome) {
+        return semAcento(capitalizar(nome)).toLowerCase(BR);
     }
 
     static List<Item> lista(String texto) {
@@ -168,10 +173,11 @@ public final class Entrada {
         if (conhecidas.isEmpty()) {
             return 0;
         }
+        Set<String> chaves = conhecidas.stream().map(Entrada::chave).collect(Collectors.toSet());
         int maximo = Math.min(MAX_CAMPOS_CATEGORIA, campos.size() - i);
         // Do maior para o menor: "Bem Estar Animal" ganha de "Bem Estar".
         for (int n = maximo; n >= 1; n--) {
-            if (conhecidas.contains(capitalizar(String.join(" ", campos.subList(i, i + n))))) {
+            if (chaves.contains(chave(String.join(" ", campos.subList(i, i + n))))) {
                 return n;
             }
         }
