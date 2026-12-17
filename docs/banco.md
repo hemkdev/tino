@@ -92,8 +92,9 @@ como categorias diferentes.
 **Categoria pertence sempre a alguém.** As iniciais são criadas para a conta no primeiro contato,
 e não como registros do sistema: é isso que permite renomear e excluir qualquer uma.
 
-**Nomes em forma canônica** (`Cartão de Crédito`), o que torna a comparação exata insensível a
-caixa, mesmo com acento. A busca por trecho (autocomplete) usa `ILIKE`.
+**Nomes gravados em forma canônica** (`Cartão de Crédito`) e comparados sem caixa nem acento:
+"salario" acha `Salário` em vez de criar outra, e "avó" e "avô" são a mesma. O nome exato ganha,
+para quem já tinha as duas. A busca por trecho (autocomplete) usa `ILIKE`.
 
 ## Regras que não são negociáveis
 

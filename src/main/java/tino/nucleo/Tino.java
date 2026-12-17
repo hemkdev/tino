@@ -174,13 +174,15 @@ public final class Tino {
     public synchronized Evento lancar(String usuario, Pedido p) throws SQLException {
         exigirPassado(p);
         Financas.expirarPendentes(conexao, usuario, relogio.instant().minus(VALIDADE_PENDENTE));
-        Pedido pedido = new Pedido(p.centavos(), nome(p), p.descricao(), p.data());
         // Categoria que ainda não existe não tem histórico: grava direto, e o registrar
         // ainda pode avisar de uma parecida antes de criá-la.
-        if (!existe(usuario, pedido)) {
-            return new Evento.Registrado(registrar(usuario, pedido));
+        Optional<Long> categoriaId = Financas.acharCategoria(conexao, usuario, nome(p), tipo(p));
+        if (categoriaId.isEmpty()) {
+            return new Evento.Registrado(registrar(usuario, p));
         }
-        long tipico = Financas.valorTipico(conexao, usuario, categoriaId(usuario, pedido), pedido.data());
+        Pedido pedido = new Pedido(p.centavos(), Financas.caminho(conexao, usuario, categoriaId.get()),
+                p.descricao(), p.data());
+        long tipico = Financas.valorTipico(conexao, usuario, categoriaId.get(), pedido.data());
         if (!foraDoNormal(pedido.centavos(), tipico)) {
             return new Evento.Registrado(registrar(usuario, pedido));
         }
@@ -261,7 +263,7 @@ public final class Tino {
         String tipo = tipo(p);
 
         // Antes de criar: se não existe mas há uma parecida, vale avisar do provável engano.
-        String parecida = existe(usuario, p)
+        String parecida = Financas.acharCategoria(conexao, usuario, nome, tipo).isPresent()
                 ? null
                 : Financas.parecida(conexao, usuario, nome, tipo).orElse(null);
 
@@ -270,8 +272,8 @@ public final class Tino {
         long acumulado = Financas.totalDaCategoria(conexao, usuario, categoriaId,
                 Periodo.de(Escala.MES, p.data()), p.centavos() > 0);
 
-        return new Registro(id, p.centavos(), nome, p.descricao(), p.data(), acumulado, parecida,
-                madrugada());
+        return new Registro(id, p.centavos(), Financas.caminho(conexao, usuario, categoriaId),
+                p.descricao(), p.data(), acumulado, parecida, madrugada());
     }
 
     Registro registrar(String usuario, long centavos, String categoria, String descricao, LocalDate data)
@@ -299,10 +301,6 @@ public final class Tino {
         return p.centavos() > 0 ? Financas.GANHO : Financas.GASTO;
     }
 
-    private boolean existe(String usuario, Pedido p) throws SQLException {
-        return !Financas.caminhos(conexao, usuario, tipo(p), nome(p), 1).isEmpty();
-    }
-
     /** Cria a categoria se ainda não existe. */
     private long categoriaId(String usuario, Pedido p) throws SQLException {
         return Financas.categoriaId(conexao, usuario, nome(p), tipo(p));
@@ -318,11 +316,13 @@ public final class Tino {
         exigirPassado(p);
         return emTransacao(() -> {
             // A categoria nova só fica se o lançamento ainda existir.
-            if (!Financas.atualizar(conexao, usuario, id, p.centavos(), categoriaId(usuario, p),
+            long categoriaId = categoriaId(usuario, p);
+            if (!Financas.atualizar(conexao, usuario, id, p.centavos(), categoriaId,
                     p.descricao(), p.data())) {
                 throw new IllegalArgumentException("esse lançamento já não existe");
             }
-            return new Registro(id, p.centavos(), nome(p), p.descricao(), p.data(), 0, null, false);
+            return new Registro(id, p.centavos(), Financas.caminho(conexao, usuario, categoriaId),
+                    p.descricao(), p.data(), 0, null, false);
         });
     }
 
